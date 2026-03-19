@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>SpendSense – AI Expense Tracker by Mani</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#070708;color:#e2e2e2;font-family:system-ui,sans-serif;font-size:14px;overflow-x:hidden}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:#222;border-radius:4px}
+input,select,textarea,button{font-family:inherit}
+@keyframes bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-5px)}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+
+const {useState,useRef,useEffect} = React;
+
+const CC = {Food:"#FF6B6B",Transport:"#4ECDC4",Housing:"#45B7D1",Entertainment:"#96CEB4",Health:"#FFEAA7",Shopping:"#DDA0DD",Education:"#98D8C8",Other:"#F0E68C"};
+const CI = {Food:"🍜",Transport:"🚌",Housing:"🏠",Entertainment:"🎮",Health:"💊",Shopping:"🛍️",Education:"📚",Other:"💡"};
+const MO = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const CATS = Object.keys(CC);
+const CUR = "2026-03";
+
+const st = {
+  card:{background:"#0f0f10",border:"1px solid #1c1c1e",borderRadius:16,padding:16,marginBottom:14},
+  inp:{background:"#141416",border:"1px solid #222",borderRadius:9,padding:"10px 12px",color:"#e2e2e2",fontSize:13,width:"100%",outline:"none"},
+  btnP:{background:"#f5c518",color:"#000",border:"none",borderRadius:10,padding:"11px 20px",fontWeight:700,fontSize:13,cursor:"pointer"},
+  btnS:{background:"#141416",color:"#888",border:"1px solid #222",borderRadius:10,padding:"11px 16px",fontWeight:600,fontSize:13,cursor:"pointer"},
+  lbl:{fontSize:10,fontWeight:600,color:"#555",letterSpacing:.8,textTransform:"uppercase",marginBottom:5,display:"block"},
+  g2:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10},
+};
+
+function Toast({msg,type}){
+  return <div style={{position:"fixed",top:16,right:16,zIndex:9999,background:type==="error"?"#ef4444":"#22c55e",color:"#fff",padding:"10px 16px",borderRadius:10,fontWeight:600,fontSize:13,maxWidth:"82vw",animation:"fadeIn .3s ease"}}>{type==="error"?"✕":"✓"} {msg}</div>;
+}
+function Bar({pct,color}){
+  return <div style={{height:7,background:"#1a1a1c",borderRadius:6,overflow:"hidden",margin:"6px 0"}}><div style={{height:"100%",width:`${Math.min(pct,100)}%`,background:color,borderRadius:6,transition:"width .6s ease"}}/></div>;
+}
+function SC({label,value,sub,color}){
+  return <div style={{background:"#0f0f10",border:"1px solid #1c1c1e",borderRadius:14,padding:"14px 16px",minWidth:0}}>
+    <div style={{fontSize:10,fontWeight:700,color:"#555",letterSpacing:1,textTransform:"uppercase"}}>{label}</div>
+    <div style={{color,fontSize:20,fontWeight:800,margin:"6px 0 3px",wordBreak:"break-word"}}>{value}</div>
+    <div style={{fontSize:11,color:"#555"}}>{sub}</div>
+  </div>;
+}
+
+// ── ONBOARDING ──
+function Onboarding({onDone}){
+  const [name,setName]=useState("");
+  const [amt,setAmt]=useState("");
+  const [step,setStep]=useState(1);
+  return(
+    <div style={{background:"#070708",minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+      <div style={{width:"100%",maxWidth:360}}>
+        <div style={{textAlign:"center",marginBottom:32}}>
+          <div style={{fontSize:48}}>💰</div>
+          <div style={{fontSize:24,fontWeight:800,color:"#fff",marginTop:8}}>Spend<span style={{color:"#f5c518"}}>Sense</span></div>
+          <div style={{fontSize:12,color:"#444",marginTop:4}}>AI-Powered Expense Intelligence</div>
+        </div>
+        <div style={{display:"flex",gap:8,justifyContent:"center",marginBottom:28}}>
+          {[1,2].map(i=><div key={i} style={{height:4,width:36,borderRadius:4,background:step>=i?"#f5c518":"#1e1e1e",transition:"background .3s"}}/>)}
+        </div>
+        <div style={{background:"#0f0f10",border:"1px solid #1c1c1e",borderRadius:20,padding:24}}>
+          {step===1?(
+            <>
+              <div style={{fontSize:18,fontWeight:800,color:"#fff",marginBottom:6}}>👋 Welcome!</div>
+              <div style={{fontSize:13,color:"#555",marginBottom:20,lineHeight:1.6}}>What should we call you?</div>
+              <span style={st.lbl}>Your Name</span>
+              <input style={{...st.inp,fontSize:16,padding:"12px 14px"}} placeholder="e.g. Mani" value={name} onChange={e=>setName(e.target.value)} onKeyDown={e=>e.key==="Enter"&&name.trim()&&setStep(2)} autoFocus/>
+              <button style={{...st.btnP,width:"100%",marginTop:18,padding:"13px",fontSize:14,opacity:name.trim()?1:.4}} onClick={()=>name.trim()&&setStep(2)}>Continue →</button>
+            </>
+          ):(
+            <>
+              <div style={{fontSize:18,fontWeight:800,color:"#fff",marginBottom:6}}>💸 Monthly Budget</div>
+              <div style={{fontSize:13,color:"#555",marginBottom:20,lineHeight:1.6}}>Hi <span style={{color:"#f5c518",fontWeight:700}}>{name}</span>! Set your monthly spending limit.</div>
+              <div style={st.g2}>
+                {[5000,10000,20000,30000].map(v=>(
+                  <button key={v} onClick={()=>setAmt(String(v))} style={{background:amt===String(v)?"#f5c518":"#141416",color:amt===String(v)?"#000":"#888",border:`1px solid ${amt===String(v)?"#f5c518":"#222"}`,borderRadius:10,padding:"10px 6px",fontWeight:700,fontSize:13,cursor:"pointer"}}>₹{v.toLocaleString()}</button>
+                ))}
+              </div>
+              <div style={{display:"flex",alignItems:"center",gap:8,margin:"14px 0"}}>
+                <div style={{flex:1,height:1,background:"#1e1e1e"}}/><span style={{fontSize:11,color:"#444",whiteSpace:"nowrap"}}>or custom</span><div style={{flex:1,height:1,background:"#1e1e1e"}}/>
+              </div>
+              <input style={{...st.inp,fontSize:15,padding:"12px 14px"}} type="number" placeholder="Enter custom amount" value={amt} onChange={e=>setAmt(e.target.value)}/>
+              <button style={{...st.btnP,width:"100%",marginTop:18,padding:"13px",fontSize:14,opacity:amt&&+amt>0?1:.4}} onClick={()=>amt&&+amt>0&&onDone(name,+amt)}>Start Tracking 🚀</button>
+              <button onClick={()=>setStep(1)} style={{background:"none",border:"none",color:"#444",fontSize:12,cursor:"pointer",width:"100%",marginTop:10,textAlign:"center"}}>← Back</button>
+            </>
+          )}
+        </div>
+        <div style={{textAlign:"center",marginTop:16,fontSize:11,color:"#2a2a2a"}}>Your data stays private on your device</div>
+      </div>
+    </div>
+  );
+}
+
+// ── MAIN APP ──
+function App(){
+  const [ready,setReady]=useState(false);
+  const [uname,setUname]=useState("");
+  const [tab,setTab]=useState("dashboard");
+  const [expenses,setExpenses]=useState([]);
+  const [goals,setGoals]=useState([]);
+  const [budget,setBudget]=useState(0);
+  const [showBE,setShowBE]=useState(false);
+  const [budgetD,setBudgetD]=useState("");
+  const [fcat,setFcat]=useState("All");
+  const [toast,setToast]=useState(null);
+  const [nid,setNid]=useState(1);
+  const [ngid,setNgid]=useState(1);
+  const [editId,setEditId]=useState(null);
+  const [savModal,setSavModal]=useState(null);
+  const [savAmt,setSavAmt]=useState("");
+  const [chatMsgs,setChatMsgs]=useState([{role:"ai",text:"Hi! I'm your AI financial advisor 🤖 Ask me anything about your spending, budgeting, or savings goals!"}]);
+  const [chatIn,setChatIn]=useState("");
+  const [chatLoad,setChatLoad]=useState(false);
+  const chatEnd=useRef(null);
+
+  const ef={title:"",amount:"",category:"Food",month:CUR,date:new Date().toISOString().split("T")[0],note:""};
+  const egf={name:"",target:"",saved:"",emoji:"",deadline:""};
+  const [form,setForm]=useState(ef);
+  const [gf,setGf]=useState(egf);
+
+  const toast_=(msg,type="success")=>{setToast({msg,type});setTimeout(()=>setToast(null),2500);};
+  useEffect(()=>{chatEnd.current?.scrollIntoView({behavior:"smooth"});},[chatMsgs]);
+
+  if(!ready) return <Onboarding onDone={(n,b)=>{setUname(n);setBudget(b);setBudgetD(String(b));setReady(true);}}/>;
+
+  const curExp=expenses.filter(e=>e.month===CUR);
+  const total=curExp.reduce((s,e)=>s+e.amount,0);
+  const left=budget-total;
+  const pct=budget>0?Math.min((total/budget)*100,100):0;
+  const byCat={};
+  curExp.forEach(e=>byCat[e.category]=(byCat[e.category]||0)+e.amount);
+  const catS=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+  const topC=catS[0];
+
+  const mkeys=[];
+  let dd=new Date(2026,2,1);
+  for(let i=0;i<6;i++){const y=dd.getFullYear(),m=String(dd.getMonth()+1).padStart(2,"0");mkeys.unshift(`${y}-${m}`);dd.setMonth(dd.getMonth()-1);}
+  const mtot=mkeys.map(k=>expenses.filter(e=>e.month===k).reduce((s,e)=>s+e.amount,0));
+  const maxM=Math.max(...mtot,1);
+  const trend=mtot[4]>0?((mtot[5]-mtot[4])/mtot[4]*100):null;
+
+  const al=pct>=100?{bg:"#2a0000",bd:"#8b0000",col:"#ff6b6b",icon:"🚨",msg:`Over budget! Exceeded by ₹${(total-budget).toLocaleString()}.`}
+    :pct>=80?{bg:"#2a1a00",bd:"#8b5e00",col:"#f5a623",icon:"⚠️",msg:`Budget Alert! Used ${pct.toFixed(0)}% — ₹${left.toLocaleString()} left.`}
+    :pct>=50?{bg:"#1a1a00",bd:"#4a4a00",col:"#e0e020",icon:"💡",msg:`Halfway through. ₹${left.toLocaleString()} remaining.`}
+    :pct>0?{bg:"#002a0a",bd:"#005c1a",col:"#4ade80",icon:"✅",msg:`On track! ${pct.toFixed(0)}% used. Great job!`}
+    :null;
+
+  const saveExp=()=>{
+    if(!form.title.trim()){toast_("Enter a title","error");return;}
+    if(!form.amount||+form.amount<=0){toast_("Enter a valid amount","error");return;}
+    const e={...form,amount:+form.amount,id:editId??nid};
+    if(editId!==null){setExpenses(p=>p.map(x=>x.id===editId?e:x));setEditId(null);toast_("Updated ✓");}
+    else{setExpenses(p=>[...p,e]);setNid(n=>n+1);toast_("Expense added ✓");}
+    setForm(ef);
+  };
+
+  const addGoal=()=>{
+    if(!gf.name.trim()){toast_("Enter goal name","error");return;}
+    if(!gf.target||+gf.target<=0){toast_("Enter a valid target","error");return;}
+    setGoals(p=>[...p,{id:ngid,name:gf.name,target:+gf.target,saved:+gf.saved||0,emoji:gf.emoji||"🎯",deadline:gf.deadline}]);
+    setNgid(n=>n+1);setGf(egf);toast_("Goal added ✓");
+  };
+
+  const addSav=()=>{
+    if(!savAmt||+savAmt<=0){toast_("Enter valid amount","error");return;}
+    setGoals(p=>p.map(g=>g.id===savModal?{...g,saved:Math.min(g.saved+(+savAmt),g.target)}:g));
+    toast_(`₹${(+savAmt).toLocaleString()} added!`);setSavModal(null);setSavAmt("");
+  };
+
+  const sendChat=async()=>{
+    const msg=chatIn.trim();
+    if(!msg||chatLoad)return;
+    setChatIn("");
+    setChatMsgs(p=>[...p,{role:"user",text:msg}]);
+    setChatLoad(true);
+    const summary=catS.map(([k,v])=>`${k}:₹${v}`).join(",")||"No expenses";
+    const gs=goals.length?goals.map(g=>`${g.name}:${((g.saved/g.target)*100).toFixed(0)}%`).join(","):"None";
+    const ctx=`You are a friendly AI financial advisor for ${uname}, a young professional in India. Data: Budget ₹${budget}, Spent ₹${total} (${pct.toFixed(0)}%), Breakdown: ${summary}, Goals: ${gs}. Answer in 2-3 warm, helpful sentences.`;
+    try{
+      const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:500,system:ctx,messages:[{role:"user",content:msg}]})});
+      const d=await r.json();
+      setChatMsgs(p=>[...p,{role:"ai",text:(d.content||[]).map(b=>b.text||"").join("")||"Sorry, try again."}]);
+    }catch{setChatMsgs(p=>[...p,{role:"ai",text:"⚠️ Connection failed. Please try again."}]);}
+    setChatLoad(false);
+  };
+
+  const filtExp=fcat==="All"?expenses:expenses.filter(e=>e.category===fcat);
+  const sortExp=[...filtExp].sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+  return(
+    <div style={{background:"#070708",minHeight:"100vh",color:"#e2e2e2",overflowX:"hidden"}}>
+      {toast&&<Toast {...toast}/>}
+
+      {/* Savings Modal */}
+      {savModal&&(
+        <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.8)",zIndex:500,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+          <div style={{background:"#111",border:"1px solid #222",borderRadius:16,padding:24,width:"100%",maxWidth:300}}>
+            <div style={{fontWeight:700,marginBottom:4}}>Add Savings</div>
+            <div style={{fontSize:12,color:"#555",marginBottom:14}}>How much are you adding?</div>
+            <input style={st.inp} type="number" placeholder="₹ Amount" value={savAmt} onChange={e=>setSavAmt(e.target.value)} autoFocus/>
+            <div style={{display:"flex",gap:10,marginTop:14}}>
+              <button style={st.btnP} onClick={addSav}>Add</button>
+              <button style={st.btnS} onClick={()=>{setSavModal(null);setSavAmt("");}}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Header */}
+      <div style={{background:"#0c0c0d",borderBottom:"1px solid #181818",padding:"12px 16px",display:"flex",justifyContent:"space-between",alignItems:"center",position:"sticky",top:0,zIndex:100}}>
+        <div>
+          <div style={{fontSize:18,fontWeight:800,color:"#fff"}}>💰 Spend<span style={{color:"#f5c518"}}>Sense</span></div>
+          <div style={{fontSize:10,color:"#444"}}>Hey {uname} 👋</div>
+        </div>
+        <div style={{position:"relative",flexShrink:0}}>
+          <div onClick={()=>setShowBE(v=>!v)} style={{background:"#111",border:"1px solid #1e1e1e",borderRadius:10,padding:"6px 10px",cursor:"pointer",textAlign:"right"}}>
+            <div style={{fontSize:9,color:"#555"}}>BUDGET</div>
+            <div style={{color:"#f5c518",fontWeight:700,fontSize:14}}>₹{budget.toLocaleString()}</div>
+            <div style={{fontSize:9,color:"#333"}}>✏️ edit</div>
+          </div>
+          {showBE&&(
+            <div style={{position:"absolute",right:0,top:"calc(100% + 8px)",background:"#111",border:"1px solid #222",borderRadius:12,padding:12,display:"flex",gap:8,zIndex:200,minWidth:180}}>
+              <input style={{...st.inp,flex:1}} type="number" value={budgetD} onChange={e=>setBudgetD(e.target.value)}/>
+              <button style={{...st.btnP,padding:"8px 12px",fontSize:12}} onClick={()=>{setBudget(+budgetD);setShowBE(false);toast_("Budget updated ✓");}}>Set</button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Nav */}
+      <div style={{display:"flex",gap:3,padding:"8px 10px",background:"#0c0c0d",borderBottom:"1px solid #111",overflowX:"auto"}}>
+        {[["dashboard","📊 Dashboard"],["add","➕ Add"],["history","🗂 History"],["goals","🎯 Goals"],["ai","🤖 AI Chat"]].map(([key,label])=>(
+          <button key={key} onClick={()=>setTab(key)} style={{padding:"8px 12px",borderRadius:8,border:"none",background:tab===key?"#f5c518":"transparent",color:tab===key?"#000":"#555",fontSize:12,fontWeight:600,cursor:"pointer",whiteSpace:"nowrap",flexShrink:0}}>{label}</button>
+        ))}
+      </div>
+
+      {/* AI CHAT */}
+      {tab==="ai"&&(
+        <div style={{display:"flex",flexDirection:"column",height:"calc(100vh - 108px)"}}>
+          <div style={{padding:"14px 16px",borderBottom:"1px solid #111",background:"#0c0c0d",display:"flex",alignItems:"center",gap:12}}>
+            <div style={{width:40,height:40,borderRadius:12,background:"#1a1a00",border:"1px solid #2c2500",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>🤖</div>
+            <div>
+              <div style={{fontWeight:700,fontSize:14,color:"#fff"}}>AI Financial Advisor</div>
+              <div style={{fontSize:11,color:"#4ade80",display:"flex",alignItems:"center",gap:4}}>
+                <span style={{width:6,height:6,borderRadius:"50%",background:"#4ade80",display:"inline-block"}}/>
+                Online · Powered by Mani
+              </div>
+            </div>
+          </div>
+          <div style={{flex:1,overflowY:"auto",padding:16,display:"flex",flexDirection:"column",gap:12}}>
+            {chatMsgs.map((m,i)=>(
+              <div key={i} style={{display:"flex",justifyContent:m.role==="user"?"flex-end":"flex-start",gap:8,alignItems:"flex-end",animation:"fadeIn .3s ease"}}>
+                {m.role==="ai"&&<div style={{width:28,height:28,borderRadius:8,background:"#1a1a00",border:"1px solid #2c2500",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0}}>🤖</div>}
+                <div style={{maxWidth:"78%",padding:"10px 14px",borderRadius:m.role==="user"?"16px 16px 4px 16px":"16px 16px 16px 4px",background:m.role==="user"?"#f5c518":"#141416",color:m.role==="user"?"#000":"#e0e0e0",fontSize:13,lineHeight:1.6,border:m.role==="ai"?"1px solid #222":"none",wordBreak:"break-word"}}>
+                  {m.text}
+                </div>
+              </div>
+            ))}
+            {chatLoad&&(
+              <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
+                <div style={{width:28,height:28,borderRadius:8,background:"#1a1a00",border:"1px solid #2c2500",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0}}>🤖</div>
+                <div style={{padding:"10px 16px",borderRadius:"16px 16px 16px 4px",background:"#141416",border:"1px solid #222",display:"flex",gap:4,alignItems:"center"}}>
+                  {[0,1,2].map(i=><div key={i} style={{width:6,height:6,borderRadius:"50%",background:"#f5c518",animation:`bounce 1.2s ${i*0.2}s infinite`}}/>)}
+                </div>
+              </div>
+            )}
+            <div ref={chatEnd}/>
+          </div>
+          <div style={{padding:"8px 12px",display:"flex",gap:6,overflowX:"auto",borderTop:"1px solid #111",background:"#0c0c0d"}}>
+            {["How am I doing?","Where am I overspending?","Tips to save more","Review my goals"].map(q=>(
+              <button key={q} onClick={()=>setChatIn(q)} style={{background:"#111",border:"1px solid #222",borderRadius:20,padding:"5px 12px",fontSize:11,color:"#888",cursor:"pointer",whiteSpace:"nowrap",flexShrink:0}}>{q}</button>
+            ))}
+          </div>
+          <div style={{padding:"10px 12px",borderTop:"1px solid #111",display:"flex",gap:8,background:"#0c0c0d"}}>
+            <input style={{...st.inp,flex:1,borderRadius:24,padding:"10px 16px"}} placeholder="Ask about your finances..." value={chatIn} onChange={e=>setChatIn(e.target.value)} onKeyDown={e=>e.key==="Enter"&&sendChat()}/>
+            <button onClick={sendChat} disabled={!chatIn.trim()||chatLoad} style={{...st.btnP,borderRadius:24,padding:"10px 16px",flexShrink:0,opacity:chatIn.trim()&&!chatLoad?1:.4,fontSize:16}}>➤</button>
+          </div>
+        </div>
+      )}
+
+      {/* OTHER TABS */}
+      {tab!=="ai"&&(
+        <div style={{maxWidth:700,margin:"16px auto 40px",padding:"0 14px"}}>
+
+          {/* DASHBOARD */}
+          {tab==="dashboard"&&(
+            <div>
+              {al?(
+                <div style={{background:al.bg,border:`1px solid ${al.bd}`,borderRadius:12,padding:"12px 14px",marginBottom:14,display:"flex",alignItems:"center",gap:10,color:al.col,fontSize:13,fontWeight:600}}>
+                  <span style={{fontSize:18,flexShrink:0}}>{al.icon}</span><span>{al.msg}</span>
+                </div>
+              ):(
+                <div style={{background:"#0f0f10",border:"1px solid #1c1c1e",borderRadius:12,padding:"12px 14px",marginBottom:14,display:"flex",alignItems:"center",gap:10,color:"#555",fontSize:13}}>
+                  <span style={{fontSize:18,flexShrink:0}}>👋</span>
+                  <span>Welcome, <strong style={{color:"#f5c518"}}>{uname}</strong>! Tap <strong style={{color:"#f5c518"}}>➕ Add</strong> to log your first expense.</span>
+                </div>
+              )}
+              <div style={{...st.g2,marginBottom:14}}>
+                <SC label="Total Spent" value={`₹${total.toLocaleString()}`} sub="this month" color="#ff6b6b"/>
+                <SC label="Budget Left" value={`₹${Math.max(0,left).toLocaleString()}`} sub={left<0?"Over budget!":"remaining"} color={left<0?"#ff4444":"#4ecdc4"}/>
+                <SC label="Top Category" value={topC?`${CI[topC[0]]} ${topC[0]}`:"—"} sub={topC?`₹${topC[1].toLocaleString()}`:"No data yet"} color={topC?CC[topC[0]]:"#555"}/>
+                <SC label="Transactions" value={curExp.length} sub="this month" color="#dda0dd"/>
+              </div>
+              <div style={st.card}>
+                <div style={{fontWeight:700,fontSize:14,color:"#fff",marginBottom:8}}>Budget Usage</div>
+                <div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:"#555",marginBottom:2}}><span>₹0</span><span>₹{budget.toLocaleString()}</span></div>
+                <Bar pct={pct} color={pct>80?"linear-gradient(90deg,#ff6b6b,#ff4444)":"linear-gradient(90deg,#4ecdc4,#45b7d1)"}/>
+                <div style={{textAlign:"right",fontSize:11,color:"#555"}}>{pct.toFixed(1)}% used</div>
+              </div>
+              <div style={st.card}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+                  <div style={{fontWeight:700,fontSize:14,color:"#fff"}}>📅 Monthly Comparison</div>
+                  {trend!==null&&<span style={{fontSize:11,fontWeight:600,color:trend>0?"#ff6b6b":"#4ade80"}}>{trend>0?"▲":"▼"}{Math.abs(trend).toFixed(0)}%</span>}
+                </div>
+                <div style={{display:"flex",alignItems:"flex-end",gap:5,height:100}}>
+                  {mkeys.map((k,i)=>{
+                    const v=mtot[i],h=Math.max((v/maxM)*100,v>0?4:0),isCur=k===CUR;
+                    const [,mo]=k.split("-");
+                    return(
+                      <div key={k} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,height:"100%",minWidth:0}}>
+                        <div style={{fontSize:8,color:"#555",minHeight:10}}>{v>0?(v>=1000?(v/1000).toFixed(0)+"k":v):""}</div>
+                        <div style={{flex:1,display:"flex",alignItems:"flex-end",width:"100%"}}>
+                          <div style={{width:"100%",height:v>0?`${h}%`:"3px",background:isCur?(v>0?"#f5c518":"#2a2500"):"#1e1e1e",borderRadius:"3px 3px 0 0",opacity:v===0?.3:1}}/>
+                        </div>
+                        <div style={{fontSize:9,color:isCur?"#f5c518":"#444"}}>{MO[parseInt(mo)-1]}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              <div style={st.card}>
+                <div style={{fontWeight:700,fontSize:14,color:"#fff",marginBottom:12}}>Spending by Category</div>
+                {catS.length===0
+                  ?<div style={{textAlign:"center",color:"#333",padding:"20px 0",fontSize:13}}>No expenses yet.<br/><span style={{color:"#f5c518",cursor:"pointer"}} onClick={()=>setTab("add")}>➕ Add your first</span></div>
+                  :catS.map(([cat,val])=>(
+                    <div key={cat} style={{marginBottom:10}}>
+                      <div style={{display:"flex",justifyContent:"space-between",fontSize:13}}><span style={{color:"#ccc"}}>{CI[cat]} {cat}</span><span style={{color:CC[cat],fontWeight:700}}>₹{val.toLocaleString()}</span></div>
+                      <Bar pct={(val/catS[0][1])*100} color={CC[cat]}/>
+                    </div>
+                  ))
+                }
+              </div>
+            </div>
+          )}
+
+          {/* ADD */}
+          {tab==="add"&&(
+            <div style={st.card}>
+              <div style={{fontWeight:700,fontSize:15,color:"#fff",marginBottom:14}}>{editId!==null?"✏️ Edit Expense":"➕ Add New Expense"}</div>
+              <div style={st.g2}>
+                <div><span style={st.lbl}>Title *</span><input style={st.inp} placeholder="e.g. Coffee" value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))}/></div>
+                <div><span style={st.lbl}>Amount (₹) *</span><input style={st.inp} type="number" placeholder="0" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))}/></div>
+                <div><span style={st.lbl}>Category</span><select style={st.inp} value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))}>{CATS.map(c=><option key={c}>{c}</option>)}</select></div>
+                <div><span style={st.lbl}>Month</span>
+                  <select style={st.inp} value={form.month} onChange={e=>setForm(f=>({...f,month:e.target.value}))}>
+                    <option value="2026-03">March 2026</option><option value="2026-02">February 2026</option>
+                    <option value="2026-01">January 2026</option><option value="2025-12">December 2025</option>
+                    <option value="2025-11">November 2025</option><option value="2025-10">October 2025</option>
+                  </select>
+                </div>
+                <div><span style={st.lbl}>Date</span><input style={st.inp} type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
+                <div style={{gridColumn:"1/-1"}}><span style={st.lbl}>Note (optional)</span><textarea style={{...st.inp,height:64,resize:"vertical"}} placeholder="Any notes..." value={form.note} onChange={e=>setForm(f=>({...f,note:e.target.value}))}/></div>
+              </div>
+              <div style={{display:"flex",gap:10,marginTop:16,flexWrap:"wrap"}}>
+                <button style={st.btnP} onClick={saveExp}>{editId!==null?"Update":"Save Expense"}</button>
+                <button style={st.btnS} onClick={()=>{setForm(ef);setEditId(null);}}>Clear</button>
+              </div>
+            </div>
+          )}
+
+          {/* HISTORY */}
+          {tab==="history"&&(
+            <div>
+              <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:12}}>
+                {["All",...CATS].map(c=>(
+                  <span key={c} onClick={()=>setFcat(c)} style={{padding:"4px 12px",borderRadius:20,fontSize:11,fontWeight:600,cursor:"pointer",background:fcat===c?(c==="All"?"#f5c518":CC[c]):"#111",color:fcat===c?"#000":"#888",border:`1px solid ${fcat===c?"transparent":"#222"}`}}>
+                    {c!=="All"&&CI[c]} {c}
+                  </span>
+                ))}
+              </div>
+              <div style={st.card}>
+                <div style={{display:"flex",justifyContent:"space-between",marginBottom:12}}>
+                  <div style={{fontWeight:700,fontSize:14,color:"#fff"}}>Expenses ({sortExp.length})</div>
+                  <div style={{color:"#f5c518",fontWeight:700}}>₹{filtExp.reduce((s,e)=>s+e.amount,0).toLocaleString()}</div>
+                </div>
+                {sortExp.length===0
+                  ?<div style={{textAlign:"center",color:"#333",padding:"28px 0",fontSize:13}}>No expenses yet.<br/><span style={{color:"#f5c518",cursor:"pointer"}} onClick={()=>setTab("add")}>➕ Add one</span></div>
+                  :sortExp.map(exp=>(
+                    <div key={exp.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 0",borderBottom:"1px solid #111"}}>
+                      <div style={{display:"flex",alignItems:"center",gap:8,minWidth:0,flex:1}}>
+                        <div style={{width:36,height:36,borderRadius:10,background:CC[exp.category]+"22",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,flexShrink:0}}>{CI[exp.category]}</div>
+                        <div style={{minWidth:0}}>
+                          <div style={{fontWeight:600,fontSize:13,color:"#e0e0e0",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{exp.title}</div>
+                          <div style={{fontSize:11,color:"#555"}}>{exp.category} · {exp.date}</div>
+                        </div>
+                      </div>
+                      <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0,marginLeft:8}}>
+                        <span style={{color:"#f5c518",fontWeight:800,fontSize:14}}>₹{exp.amount.toLocaleString()}</span>
+                        <button onClick={()=>{setForm({title:exp.title,amount:String(exp.amount),category:exp.category,month:exp.month||CUR,date:exp.date,note:exp.note});setEditId(exp.id);setTab("add");}} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,padding:"2px 4px"}}>✏️</button>
+                        <button onClick={()=>{setExpenses(p=>p.filter(e=>e.id!==exp.id));toast_("Deleted","error");}} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,padding:"2px 4px"}}>🗑️</button>
+                      </div>
+                    </div>
+                  ))
+                }
+              </div>
+            </div>
+          )}
+
+          {/* GOALS */}
+          {tab==="goals"&&(
+            <div>
+              <div style={{...st.card,background:"#0c0c0d"}}>
+                <div style={{fontWeight:700,fontSize:14,color:"#fff",marginBottom:12}}>🎯 New Savings Goal</div>
+                <div style={st.g2}>
+                  <div><span style={st.lbl}>Goal Name *</span><input style={st.inp} placeholder="Emergency Fund" value={gf.name} onChange={e=>setGf(f=>({...f,name:e.target.value}))}/></div>
+                  <div><span style={st.lbl}>Target (₹) *</span><input style={st.inp} type="number" placeholder="50000" value={gf.target} onChange={e=>setGf(f=>({...f,target:e.target.value}))}/></div>
+                  <div><span style={st.lbl}>Saved So Far (₹)</span><input style={st.inp} type="number" placeholder="0" value={gf.saved} onChange={e=>setGf(f=>({...f,saved:e.target.value}))}/></div>
+                  <div><span style={st.lbl}>Emoji</span><input style={{...st.inp,textAlign:"center",fontSize:18}} placeholder="🎯" maxLength={2} value={gf.emoji} onChange={e=>setGf(f=>({...f,emoji:e.target.value}))}/></div>
+                  <div><span style={st.lbl}>Target Month</span><input style={st.inp} type="month" value={gf.deadline} onChange={e=>setGf(f=>({...f,deadline:e.target.value}))}/></div>
+                </div>
+                <div style={{marginTop:14}}><button style={st.btnP} onClick={addGoal}>Add Goal</button></div>
+              </div>
+              {goals.length===0
+                ?<div style={{textAlign:"center",color:"#333",padding:"36px 0",fontSize:13}}>No goals yet. Add one above! 🎯</div>
+                :goals.map(goal=>{
+                  const p=Math.min((goal.saved/goal.target)*100,100),rem=goal.target-goal.saved;
+                  const col=p>=100?"#4ade80":p>=60?"#f5c518":"#4ecdc4";
+                  const [dy,dm]=goal.deadline?goal.deadline.split("-"):[];
+                  return(
+                    <div key={goal.id} style={st.card}>
+                      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+                        <div style={{minWidth:0,flex:1,marginRight:8}}>
+                          <div style={{fontWeight:700,fontSize:14,color:"#e0e0e0"}}>{goal.emoji} {goal.name}</div>
+                          <div style={{fontSize:12,color:"#555",marginTop:2}}>₹{goal.saved.toLocaleString()} of ₹{goal.target.toLocaleString()}</div>
+                          {goal.deadline&&<div style={{fontSize:11,color:"#444",marginTop:2}}>📅 By {MO[parseInt(dm)-1]} {dy}</div>}
+                        </div>
+                        <div style={{textAlign:"right",flexShrink:0}}>
+                          <div style={{color:col,fontWeight:800,fontSize:20}}>{p.toFixed(0)}%</div>
+                          <div style={{fontSize:11,color:"#555"}}>{p>=100?"🎉 Done!":"₹"+rem.toLocaleString()+" left"}</div>
+                        </div>
+                      </div>
+                      <Bar pct={p} color={col}/>
+                      <div style={{display:"flex",gap:8,marginTop:10}}>
+                        <button style={{...st.btnS,padding:"6px 14px",fontSize:12}} onClick={()=>setSavModal(goal.id)}>+ Add Savings</button>
+                        <button onClick={()=>{setGoals(p=>p.filter(g=>g.id!==goal.id));toast_("Removed","error");}} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,color:"#555"}}>🗑️</button>
+                      </div>
+                    </div>
+                  );
+                })
+              }
+            </div>
+          )}
+
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
